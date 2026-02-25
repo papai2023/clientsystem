@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NICMS - Login</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="login-container">
+        <div class="login-box">
+            <div class="login-header">
+                <h2>NICMS</h2>
+                <p>NEPAS Integrated Neurodivergence Case Management System</p>
+            </div>
+            <div id="login-error" class="alert" style="display:none; background-color: #f8d7da; color: #721c24;">
+                Invalid username or password
+            </div>
+            <form id="login-form">
+                <div class="form-group">
+                    <label for="username">Username</label>
+                    <input type="text" id="username" class="form-control" placeholder="Enter username" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" class="form-control" placeholder="Enter password" required>
+                    <div style="margin-top: 5px; font-size: 0.85rem;">
+                        <label style="cursor:pointer;">
+                            <input type="checkbox" id="toggle-password" style="margin-right: 4px;">
+                            Show password
+                        </label>
+                    </div>
+                </div>
+                <div class="form-group" id="captcha-container" style="display:none;">
+                    <label id="captcha-question"></label>
+                    <input type="text" id="captcha-answer" class="form-control" placeholder="Enter answer">
+                    <div id="captcha-error" class="alert" style="display:none; background-color: #f8d7da; color: #721c24; margin-top:5px;">
+                        Verification answer is incorrect
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Login</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+    <script>
+        if(Auth.getUser()) {
+            Auth.redirectBasedOnRole();
+        }
+
+        (function() {
+            let failedAttempts = 0;
+            let captchaAnswer = null;
+
+            function generateCaptcha() {
+                const a = Math.floor(Math.random() * 9) + 1;
+                const b = Math.floor(Math.random() * 9) + 1;
+                captchaAnswer = a + b;
+                const q = document.getElementById('captcha-question');
+                if (q) q.textContent = 'Add ' + a + ' + ' + b + ' to continue';
+            }
+
+            document.getElementById('login-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const user = document.getElementById('username').value;
+                const pass = document.getElementById('password').value;
+                const captchaBox = document.getElementById('captcha-container');
+                const captchaInput = document.getElementById('captcha-answer');
+                const captchaError = document.getElementById('captcha-error');
+                const loginError = document.getElementById('login-error');
+
+                if (captchaError) captchaError.style.display = 'none';
+                if (loginError) loginError.style.display = 'none';
+
+                if (failedAttempts >= 1 && captchaBox && captchaInput) {
+                    if (!captchaInput.value || parseInt(captchaInput.value, 10) !== captchaAnswer) {
+                        captchaError.style.display = 'block';
+                        return;
+                    }
+                }
+
+                if (Auth.login(user, pass)) {
+                    Auth.redirectBasedOnRole();
+                } else {
+                    failedAttempts += 1;
+                    if (loginError) loginError.style.display = 'block';
+                    if (failedAttempts === 1 && captchaBox) {
+                        captchaBox.style.display = 'block';
+                        generateCaptcha();
+                    } else if (failedAttempts > 1) {
+                        generateCaptcha();
+                    }
+                    if (captchaInput) captchaInput.value = '';
+                }
+            });
+        })();
+
+        (function() {
+            const pwd = document.getElementById('password');
+            const toggle = document.getElementById('toggle-password');
+            if (pwd && toggle) {
+                toggle.addEventListener('change', () => {
+                    pwd.type = toggle.checked ? 'text' : 'password';
+                });
+            }
+        })();
+    </script>
+</body>
+</html>

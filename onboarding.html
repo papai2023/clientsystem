@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NICMS - Client Onboarding</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <nav id="sidebar" class="sidebar">
+            <!-- Populated by JS -->
+        </nav>
+        
+        <main class="main-content">
+            <header class="mb-20">
+                <h1>Client Onboarding</h1>
+                <p>Register a new client into the system.</p>
+            </header>
+
+            <div id="alert-box"></div>
+
+            <div class="stat-card">
+                <form id="onboarding-form">
+                    <div class="form-group">
+                        <h3>Client Biodata</h3>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                            <div>
+                                <label for="firstName">First Name</label>
+                                <input type="text" id="firstName" class="form-control" required>
+                            </div>
+                            <div>
+                                <label for="lastName">Last Name</label>
+                                <input type="text" id="lastName" class="form-control" required>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px;">
+                            <div>
+                                <label for="dob">Date of Birth</label>
+                                <input type="date" id="dob" class="form-control" required>
+                            </div>
+                            <div>
+                                <label for="gender">Gender</label>
+                                <select id="gender" class="form-control" required>
+                                    <option value="">Select...</option>
+                                    <option value="Male">Male</option>
+                                    <option value="Female">Female</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="county">County</label>
+                                <select id="county" class="form-control" required>
+                                    <!-- Populated by JS -->
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="location">Specific Location / Village</label>
+                        <input type="text" id="location" class="form-control" placeholder="e.g., Westlands, Nairobi" required>
+                    </div>
+
+                    <hr class="mb-20 mt-20" style="border: 0; border-top: 1px solid #eee;">
+
+                    <div class="form-group">
+                        <h3>Referral Information</h3>
+                        <label for="referralSource">Referral Source</label>
+                        <select id="referralSource" class="form-control" required>
+                            <option value="School">School</option>
+                            <option value="Health Facility">Health Facility</option>
+                            <option value="Community Leader">Community Leader</option>
+                            <option value="Self Referral">Self Referral</option>
+                            <option value="NGO Partner">NGO Partner</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="concerns">Initial Presenting Concerns</label>
+                        <textarea id="concerns" class="form-control" rows="4" placeholder="Describe the main reasons for referral..." required></textarea>
+                    </div>
+
+                    <hr class="mb-20 mt-20" style="border: 0; border-top: 1px solid #eee;">
+
+                    <div class="form-group">
+                        <h3>Quick Screening Tool</h3>
+                        <p style="font-size: 0.85rem; color: #666;">
+                            Use this brief screening to gauge the level of concern before full assessment.
+                        </p>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                            <div>
+                                <label for="screen-comm">Communication and social interaction</label>
+                                <select id="screen-comm" class="form-control">
+                                    <option value="0">No concern</option>
+                                    <option value="1">Mild concern</option>
+                                    <option value="2">Moderate concern</option>
+                                    <option value="3">Severe concern</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="screen-learning">Learning, attention, and behavior</label>
+                                <select id="screen-learning" class="form-control">
+                                    <option value="0">No concern</option>
+                                    <option value="1">Mild concern</option>
+                                    <option value="2">Moderate concern</option>
+                                    <option value="3">Severe concern</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="screen-daily">Daily functioning and safety</label>
+                                <select id="screen-daily" class="form-control">
+                                    <option value="0">No concern</option>
+                                    <option value="1">Mild concern</option>
+                                    <option value="2">Moderate concern</option>
+                                    <option value="3">Severe concern</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="mt-20">
+                            <strong>Screening score:</strong>
+                            <span id="screen-total">0</span>
+                            <span id="screen-severity" class="badge badge-mild" style="margin-left: 10px;">None</span>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <button type="submit" class="btn btn-primary">Register Client</button>
+                    </div>
+                </form>
+            </div>
+        </main>
+    </div>
+
+    <script src="app.js"></script>
+    <script>
+        Auth.enforceRole([ROLES.CORE_TEAM, ROLES.SUPERVISOR]);
+        UI.renderNav();
+
+        const user = Auth.getUser();
+        const countySelect = document.getElementById('county');
+        const screenTotalEl = document.getElementById('screen-total');
+        const screenSeverityEl = document.getElementById('screen-severity');
+
+        if (user.role === ROLES.CORE_TEAM) {
+            COUNTIES.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c;
+                opt.textContent = c;
+                countySelect.appendChild(opt);
+            });
+        } else if (Array.isArray(user.counties)) {
+            user.counties.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c;
+                opt.textContent = c;
+                countySelect.appendChild(opt);
+            });
+        } else {
+            const opt = document.createElement('option');
+            opt.value = user.county;
+            opt.textContent = user.county;
+            countySelect.appendChild(opt);
+            countySelect.disabled = true;
+        }
+
+        function getScreeningSummary() {
+            const commEl = document.getElementById('screen-comm');
+            const learningEl = document.getElementById('screen-learning');
+            const dailyEl = document.getElementById('screen-daily');
+            const comm = parseInt(commEl ? commEl.value : '0', 10) || 0;
+            const learning = parseInt(learningEl ? learningEl.value : '0', 10) || 0;
+            const daily = parseInt(dailyEl ? dailyEl.value : '0', 10) || 0;
+            const total = comm + learning + daily;
+            let severity = 'None';
+            if (total >= 7) {
+                severity = 'Severe';
+            } else if (total >= 4) {
+                severity = 'Moderate';
+            } else if (total >= 1) {
+                severity = 'Mild';
+            }
+            return { total, severity };
+        }
+
+        function updateScreeningDisplay() {
+            const summary = getScreeningSummary();
+            if (screenTotalEl) {
+                screenTotalEl.textContent = summary.total;
+            }
+            if (screenSeverityEl) {
+                screenSeverityEl.textContent = summary.severity;
+                let cls = 'badge-mild';
+                if (summary.severity === 'Moderate') {
+                    cls = 'badge-moderate';
+                } else if (summary.severity === 'Severe') {
+                    cls = 'badge-severe';
+                }
+                screenSeverityEl.className = 'badge ' + cls;
+            }
+        }
+
+        ['screen-comm', 'screen-learning', 'screen-daily'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.addEventListener('change', updateScreeningDisplay);
+            }
+        });
+        updateScreeningDisplay();
+
+        document.getElementById('onboarding-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            const screening = getScreeningSummary();
+            const newCase = {
+                id: Logic.generateId(),
+                name: document.getElementById('firstName').value + ' ' + document.getElementById('lastName').value,
+                dob: document.getElementById('dob').value,
+                gender: document.getElementById('gender').value,
+                county: countySelect.value,
+                location: document.getElementById('location').value,
+                referralSource: document.getElementById('referralSource').value,
+                concerns: document.getElementById('concerns').value,
+                status: 'Assessment', // Moves to Assessment stage
+                severity: null,
+                screeningScore: screening.total,
+                screeningSeverity: screening.severity,
+                registrationDate: new Date().toISOString(),
+                registeredBy: user.username
+            };
+
+            DB.saveCase(newCase);
+            DB.addLog('Client Registration', `Registered client ${newCase.name} (${newCase.id})`);
+            
+            UI.showAlert(`Client registered successfully! Case ID: ${newCase.id}`);
+            document.getElementById('onboarding-form').reset();
+        });
+    </script>
+</body>
+</html>

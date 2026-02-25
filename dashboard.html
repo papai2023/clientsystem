@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NICMS - Dashboard</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <nav id="sidebar" class="sidebar">
+            <!-- Populated by JS -->
+        </nav>
+        
+        <main class="main-content">
+            <header class="mb-20">
+                <h1>Dashboard</h1>
+                <p>Welcome back, <span id="user-name">User</span></p>
+            </header>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-label">Total Active Cases</div>
+                    <div class="stat-value" id="stat-total">0</div>
+                    <small>In your catchment area</small>
+                </div>
+                <div class="stat-card warning">
+                    <div class="stat-label">Pending Assessments</div>
+                    <div class="stat-value" id="stat-pending">0</div>
+                    <small>Requires immediate attention</small>
+                </div>
+                <div class="stat-card danger">
+                    <div class="stat-label">High Severity Cases</div>
+                    <div class="stat-value" id="stat-severe">0</div>
+                    <small>Escalation candidates</small>
+                </div>
+                <div class="stat-card success">
+                    <div class="stat-label">Interventions Logged</div>
+                    <div class="stat-value" id="stat-interventions">0</div>
+                    <small>This month</small>
+                </div>
+            </div>
+
+            <div class="mb-20">
+                <h3>Recent Cases</h3>
+                <div class="table-responsive">
+                    <table id="recent-cases-table">
+                        <thead>
+                            <tr>
+                                <th>Case ID</th>
+                                <th>Client Name</th>
+                                <th>County</th>
+                                <th>Status</th>
+                                <th>Severity</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="quick-actions" class="mb-20">
+                <h3>Quick Actions</h3>
+                <div style="display: flex; gap: 10px;">
+                    <a href="onboarding.html" class="btn btn-primary">Register New Client</a>
+                    <a href="reports.html" class="btn btn-success">Generate Weekly Report</a>
+                </div>
+            </div>
+        </main>
+            <div class="stat-card" id="training-catalog-card">
+                <h3>Training Catalog</h3>
+                <div class="table-responsive">
+                    <table id="training-catalog-table">
+                        <thead>
+                            <tr>
+                                <th>Title</th>
+                                <th>Description</th>
+                                <th>Date</th>
+                                <th>File</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+
+    </div>
+
+    <script src="app.js"></script>
+    <script>
+        // Init
+        // Init
+        Auth.enforceRole([ROLES.CORE_TEAM, ROLES.SUPERVISOR]);
+        UI.renderNav();
+        document.getElementById('user-name').textContent = Auth.getUser().name;
+
+        // Load Data
+        function loadDashboard() {
+            const allCases = DB.getCases();
+            const user = Auth.getUser();
+
+            // Filter by RBAC & Geography
+            const myCases = allCases.filter(c => Auth.canAccessCounty(c.county));
+
+            // Calculate Stats
+            const total = myCases.length;
+            const pending = myCases.filter(c => c.status === 'Identification' || c.status === 'Assessment').length;
+            const severe = myCases.filter(c => c.severity === 'Severe').length;
+            // Mock interventions count
+            const interventions = DB.getLogs() ? DB.getLogs().filter(l => l.action === 'Intervention Logged').length : 0;
+
+            document.getElementById('stat-total').textContent = total;
+            document.getElementById('stat-pending').textContent = pending;
+            document.getElementById('stat-severe').textContent = severe;
+            document.getElementById('stat-interventions').textContent = interventions;
+
+            // Render Table
+            const tbody = document.querySelector('#recent-cases-table tbody');
+            tbody.innerHTML = '';
+            
+            if (myCases.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">No cases found. Start by onboarding a client.</td></tr>';
+            } else {
+                // Show last 5
+                myCases.slice(-5).reverse().forEach(c => {
+                    const tr = document.createElement('tr');
+                    let badgeClass = 'badge-new';
+                    if(c.severity === 'Mild') badgeClass = 'badge-mild';
+                    if(c.severity === 'Moderate') badgeClass = 'badge-moderate';
+                    if(c.severity === 'Severe') badgeClass = 'badge-severe';
+
+                    tr.innerHTML = `
+                        <td>${c.id}</td>
+                        <td>${c.name}</td>
+                        <td>${c.county}</td>
+                        <td>${c.status}</td>
+                        <td><span class="badge ${badgeClass}">${c.severity || 'N/A'}</span></td>
+                        <td><a href="assessment.html?id=${c.id}" class="btn btn-primary" style="padding: 5px 10px; font-size: 0.8rem;">View</a></td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+        }
+
+        loadDashboard();
+
+        async function loadTrainingCatalog() {
+            const tbody = document.querySelector('#training-catalog-table tbody');
+            if (!tbody) return;
+            if (!window.CLOUD || !CLOUD.enabled) return;
+            const items = await CLOUD.fetchTrainingMaterials();
+            const rows = (items || [])
+                .filter(i => (i.uploader || '') === 'maxwel')
+                .sort((a,b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime())
+                .slice(0, 10)
+                .map(i => {
+                    const d = i.description || '';
+                    const dt = i.uploadedAt ? new Date(i.uploadedAt).toLocaleDateString() : '';
+                    return `<tr><td>${i.title}</td><td>${d}</td><td>${dt}</td><td><a href="${i.url}" target="_blank">Download</a></td></tr>`;
+                })
+                .join('');
+            tbody.innerHTML = rows || '<tr><td colspan="4">No training items available.</td></tr>';
+        }
+
+        (function ensureCatalog(){
+            if (window.CLOUD && CLOUD.enabled) {
+                loadTrainingCatalog();
+            } else {
+                const i = setInterval(() => {
+                    if (window.CLOUD && CLOUD.enabled) {
+                        clearInterval(i);
+                        loadTrainingCatalog();
+                    }
+                }, 300);
+            }
+        })();
+    </script>
+</body>
+</html>
